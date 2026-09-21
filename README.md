@@ -1064,10 +1064,126 @@ npm test
 ```bash
 cd apps/web
 npx playwright test
+=======
+> **See the world at its true scale.**  
+> *Explore projections · Measure distortion · Compare geography · Ask the map.*  
+> Every number is calculated deterministically — never invented.
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-teal.svg)](LICENSE)
+[![Data: Natural Earth](https://img.shields.io/badge/Data-Natural%20Earth%20Public%20Domain-emerald.svg)](https://www.naturalearthdata.com/)
+[![Framework: Next.js 16](https://img.shields.io/badge/Framework-Next.js%2016-black.svg)](https://nextjs.org/)
+[![UI: Clean Editorial](https://img.shields.io/badge/UI-Clean%20White%20Cartography-teal.svg)](#)
+
+---
+
+## Overview
+
+**WorldMap AI** is an open-source interactive cartographic laboratory and geospatial intelligence platform. It enables anyone to explore the true physical scale of nations, compare map projections side by side, measure distortion factors, and query geographic data with deterministic mathematical calculations.
+
+The platform opens directly to the **Equal Earth projection** by default, aligning with the international movement highlighted by **UN General Assembly Resolution A/80/L.104** (adopted September 4, 2026).
+
+---
+
+## Core Principles
+
+1. **Deterministic Mathematics First**: All surface areas, distance measurements, scale ratios, and distortion percentages are computed directly using ellipsoidal geodesy (WGS84 via Turf.js and D3.js). No hallucinations.
+2. **Authoritative Open Datasets**: Built on Natural Earth 1:110m Admin 0 Countries and 1:50m Populated Places (1,250+ cities, 196 national capitals) with complete public-domain provenance.
+3. **Clean Cartographic Aesthetics**: Minimalist, magazine-grade editorial design with high legibility, Title Case labeling, generous breathing space, and distraction-free single-country focus mode.
+
+---
+
+## Key Features
+
+### 🗺️ Multi-Projection Engine
+- **Equal Earth (Default)**: Strictly preserves relative surface area globally (1:1 area ratio worldwide) without the polar inflation seen in conformal maps.
+- **Mercator**: Standard conformal navigation projection exhibiting high-latitude distortion (inflates Greenland by ~440% relative to equatorial landmasses).
+- **Robinson & Winkel Tripel**: Compromise projections balancing shape and area for world atlases.
+- **Mollweide & Orthographic**: Pseudocylindrical equal-area and realistic 3D global perspectives.
+
+### 🔍 Single-Country Focus Mode
+- **Clean Title Case Labels**: Country names across the globe are rendered in natural Title Case (`France`, `United States of America`, `India`, `Norway`, `Brazil`, `Germany`, etc.) with white halo strokes for razor-sharp legibility.
+- **Smart Focus on Click**: Clicking any country immediately zooms to its bounding box, opens the **Country Metrics Panel**, highlights the selected nation with a vibrant teal border, and **hides all other country labels and unselected city clutter** for optimal focus.
+- **Click-Ocean Deselect**: Clicking anywhere on the ocean or clicking the close button instantly restores the full global view with all country labels.
+
+### 📊 Real Country Metrics (Zero Dummy Data)
+- **100% Dynamic Indexing**: Full support for all 177+ sovereign states and territories, including Natural Earth ISO exceptions (France, Norway, Kosovo, Somaliland, N. Cyprus).
+- **Geodesic Surface Area**: Exact WGS84 polygon surface integral in km² and sq mi.
+- **Capitals & Populated Places**: Dynamic capital lookups for all 196 capitals in the dataset.
+- **Real Population Estimates**: Natural Earth / LandScan demographic figures.
+- **Topological Neighbors**: Adjacency derived from shared polygon vertices with a 1-click **Highlight Neighbors** button.
+
+### 🛠️ Interactive Exploration Tools
+- **Difference Split-Slider**: Live vertical wipe comparing Equal Earth vs Mercator projections in real-time.
+- **Projection Lens**: Movable circular magnifying loupe displaying localized Mercator distortion over an Equal Earth base.
+- **True-Size Drag**: Drag real country silhouettes across latitudes to visualize how conformal projections distort landmasses.
+- **Geodesic Great-Circle Measure**: Distance and compass bearing calculated between any two clicked cities.
+- **Country Area Comparator**: Calculate exact physical size ratios between any two sovereign states.
+
+### 🤖 "Ask the Map" Deterministic AI
+- Natural-language interface that translates user questions into deterministic queries:
+  - *"What is the capital of France?"* → Resolves Paris, displays population and coordinates, and navigates the camera.
+  - *"How large is India compared to Greenland?"* → Calculates geodesic areas and true ratio (1.52 : 1).
+  - *"What countries border Germany?"* → Queries topological boundary adjacency.
+  - *"Why does Mercator distort Greenland?"* → Explains the Tissot indicatrix mathematical expansion at 70°N.
+
+---
+
+## UN General Assembly Resolution A/80/L.104 Context
+
+On **September 4, 2026**, the UN General Assembly adopted resolution **A/80/L.104** (*"Correct the Map"*) by a vote of **164 in favor, 1 against, with 6 abstentions**.
+
+- ✅ **What it does**: Encourages the use of equal-area projections (such as Equal Earth) in educational and general reference materials where visual representation of relative size matters.
+- ❌ **What it does not do**: The UN did not publish one single replacement map file, did not ban the Mercator projection, and did not mandate one compulsory map. WorldMap AI maintains strict adherence to this verified historical fact.
+
+---
+
+## Technology Stack
+
+- **Framework**: [Next.js 16](https://nextjs.org/) (App Router, React 19)
+- **Cartography & Geodesy**: [D3.js](https://d3js.org/) (`d3-geo`, `d3-zoom`, `d3-selection`), [d3-geo-projection](https://github.com/d3/d3-geo-projection), [Turf.js](https://turfjs.org/)
+- **Icons**: [Lucide React](https://lucide.dev/)
+- **Styling**: Vanilla CSS tokens & [Tailwind CSS](https://tailwindcss.com/)
+- **State Management**: [Zustand](https://github.com/pmndrs/zustand)
+- **Data**: Natural Earth Cultural Vectors (Public Domain)
+
+---
+
+## Getting Started
+
+### Prerequisites
+- [Node.js](https://nodejs.org/) (v18 or later)
+- `npm` or `pnpm`
+
+### Installation
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/karthikrshet/worldmap-ai.git
+cd worldmap-ai
+
+# 2. Install dependencies
+npm install
+
+# 3. Start the Next.js development server
+npm run dev --workspace=apps/web
+```
+
+Open [http://localhost:3000](http://localhost:3000) (or `http://localhost:3007`) in your browser.
+
+### Production Build
+
+```bash
+# Run type checking
+npm run typecheck --workspace=apps/web
+
+# Build optimized production bundle
+npm run build --workspace=apps/web
+>>>>>>> 6ab2fa6 (feat: Clean white editorial UI/UX, Title Case country labels, single-country focus mode, and comprehensive real data)
 ```
 
 E2E coverage should include:
 
+<<<<<<< HEAD
 - world map loading
 - country hover
 - country selection
@@ -1256,3 +1372,12 @@ Built as an open-source experiment in **cartography × geospatial engineering ×
 ### ⭐ Star WorldMap AI if you believe maps should be explorable, explainable and verifiable.
 
 </div>
+
+---
+
+## 📜 License & Data Provenance
+
+- **Source Code**: [MIT License](LICENSE) © 2026 WorldMap AI Contributors.
+- **Map Boundaries & Populated Places**: [Natural Earth](https://www.naturalearthdata.com/) (Public Domain).
+- **Resolution Information**: United Nations General Assembly Official Records (A/80/L.104).
+
