@@ -309,11 +309,74 @@ export default function WorldMap() {
     [neighborCountries]
   );
 
-  // ── COUNTRY NAME LABELS ACROSS THE ENTIRE WORLD MAP ─────────────────
-  // Every country name is visible with clean collision detection and zoom scaling
+  // ── COUNTRY NAME LABELS & SINGLE-COUNTRY FOCUS MODE ─────────────────
+  // At world view: all country names are visible in clean Title Case
+  // When a country is clicked: ONLY that country (and active neighbors) is shown, hiding all other data
   const visibleCountryLabels = useMemo(() => {
     if (!countries) return [];
 
+    // FOCUS MODE: If a specific country is selected, show ONLY that country (and active neighbors)
+    if (selectedIso) {
+      const labels: {
+        feature: GeoCountryFeature;
+        name: string;
+        iso: string;
+        screenX: number;
+        screenY: number;
+        fontSize: number;
+        priority: number;
+      }[] = [];
+
+      const selectedFeature = countries.features.find((f) => {
+        const p = f.properties;
+        const iso = ((p.ISO_A3 !== "-99" ? p.ISO_A3 : p.ADM0_A3) || "").toUpperCase();
+        return iso === selectedIso;
+      });
+
+      if (selectedFeature) {
+        const centroid = selectedFeature.centroid || d3Geo.geoCentroid(selectedFeature);
+        const pt = baseProjection(centroid);
+        if (pt) {
+          labels.push({
+            feature: selectedFeature,
+            name: selectedFeature.properties.NAME || selectedFeature.properties.ADMIN || "",
+            iso: selectedIso,
+            screenX: pt[0],
+            screenY: pt[1],
+            fontSize: 14,
+            priority: 9999999,
+          });
+        }
+      }
+
+      // If neighbor countries are highlighted, include neighbor labels
+      if (neighborCountries.length > 0) {
+        const nSet = new Set(neighborCountries.map((n) => n.toUpperCase()));
+        for (const f of countries.features) {
+          const p = f.properties;
+          const iso = ((p.ISO_A3 !== "-99" ? p.ISO_A3 : p.ADM0_A3) || "").toUpperCase();
+          if (nSet.has(iso)) {
+            const centroid = f.centroid || d3Geo.geoCentroid(f);
+            const pt = baseProjection(centroid);
+            if (pt) {
+              labels.push({
+                feature: f,
+                name: p.NAME || p.ADMIN || "",
+                iso,
+                screenX: pt[0],
+                screenY: pt[1],
+                fontSize: 9.5,
+                priority: 1000,
+              });
+            }
+          }
+        }
+      }
+
+      return labels;
+    }
+
+    // WORLD MODE: Show country names across the globe in clean Title Case (never all-caps)
     const labelCandidates: {
       feature: GeoCountryFeature;
       name: string;
@@ -332,52 +395,30 @@ export default function WorldMap() {
       if (!pt) continue;
 
       const area = f.areaKm2 || 10000;
-      const isSelected = selectedIso === iso;
+      let fontSize = 8;
+      if (area > 2_500_000) fontSize = 11.5;
+      else if (area > 800_000) fontSize = 10;
+      else if (area > 200_000) fontSize = 9;
+      else if (area > 50_000) fontSize = 8.2;
 
-      // Area-based priority
-      let shouldShow = false;
-      let fontSize = 9;
-
-      if (isSelected) {
-        shouldShow = true;
-        fontSize = 13;
-      } else if (currentZoom < 1.4) {
-        // World zoom: show countries with area > 100k km²
-        if (area > 120_000) {
-          shouldShow = true;
-          fontSize = area > 2_000_000 ? 11 : area > 500_000 ? 9.5 : 8.5;
-        }
-      } else if (currentZoom < 2.5) {
-        // Continental zoom: show countries with area > 35k km²
-        if (area > 35_000) {
-          shouldShow = true;
-          fontSize = area > 1_000_000 ? 11 : 9;
-        }
-      } else {
-        // Closer zoom: show all countries
-        shouldShow = true;
-        fontSize = 10;
-      }
-
-      if (shouldShow) {
-        labelCandidates.push({
-          feature: f,
-          name: p.NAME.toUpperCase(),
-          iso,
-          screenX: pt[0],
-          screenY: pt[1],
-          fontSize,
-          priority: isSelected ? 9999999 : area,
-        });
-      }
+      // Natural Title Case from GeoJSON NAME property (e.g. "France", "United States", "Norway")
+      labelCandidates.push({
+        feature: f,
+        name: p.NAME || p.ADMIN || "",
+        iso,
+        screenX: pt[0],
+        screenY: pt[1],
+        fontSize,
+        priority: area,
+      });
     }
 
-    // Sort by priority (larger countries and selected country first)
+    // Sort by priority (larger countries first)
     labelCandidates.sort((a, b) => b.priority - a.priority);
 
-    // Screen-space collision detection so labels never overlap
+    // Collision detection with responsive spacing so labels remain readable
     const acceptedLabels: typeof labelCandidates = [];
-    const minGap = currentZoom < 1.4 ? 36 : 24;
+    const minGap = currentZoom < 1.4 ? 18 : 12;
 
     for (const candidate of labelCandidates) {
       const collides = acceptedLabels.some(
@@ -385,13 +426,13 @@ export default function WorldMap() {
           Math.hypot(existing.screenX - candidate.screenX, existing.screenY - candidate.screenY) < minGap
       );
 
-      if (!collides || candidate.iso === selectedIso) {
+      if (!collides) {
         acceptedLabels.push(candidate);
       }
     }
 
     return acceptedLabels;
-  }, [countries, selectedIso, currentZoom, baseProjection]);
+  }, [countries, selectedIso, neighborCountries, currentZoom, baseProjection]);
 
   // ── STRICT CITY DECLUTTERING & SCREEN-SPACE COLLISION DETECTION ─────
   const declutteredCities = useMemo(() => {
@@ -478,7 +519,7 @@ export default function WorldMap() {
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-full overflow-hidden select-none bg-[#070b14]"
+      className="relative w-full h-full overflow-hidden select-none bg-[#f8fafc]"
       style={{ cursor: activeMode === "true-size" ? "crosshair" : "grab" }}
       onMouseMove={(e) => {
         if (isDraggingTrueSize && activeMode === "true-size") {
@@ -500,10 +541,10 @@ export default function WorldMap() {
     >
       {/* Loading overlay */}
       {loading && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#070b14]/90 backdrop-blur-sm">
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-white/80 backdrop-blur-xs">
           <div className="flex flex-col items-center gap-2">
-            <div className="w-6 h-6 rounded-full border-2 border-teal-500/30 border-t-teal-400 animate-spin" />
-            <span className="text-[11px] font-mono text-slate-400 tracking-wider">
+            <div className="w-6 h-6 rounded-full border-2 border-teal-500/30 border-t-teal-600 animate-spin" />
+            <span className="text-[11px] font-mono text-slate-500 tracking-wider">
               Rendering Natural Earth...
             </span>
           </div>
@@ -524,9 +565,9 @@ export default function WorldMap() {
         }}
       >
         <defs>
-          <radialGradient id="ocean-gradient" cx="50%" cy="50%" r="65%">
-            <stop offset="0%" stopColor="#0a1020" />
-            <stop offset="100%" stopColor="#060912" />
+          <radialGradient id="ocean-gradient" cx="50%" cy="50%" r="70%">
+            <stop offset="0%" stopColor="#f8fafc" />
+            <stop offset="100%" stopColor="#eef2f6" />
           </radialGradient>
 
           <clipPath id="split-left-clip">
@@ -553,19 +594,19 @@ export default function WorldMap() {
               <path
                 d={geoPath(graticuleLines) || ""}
                 fill="none"
-                stroke="#172236"
+                stroke="#cbd5e1"
                 strokeWidth={0.5}
                 strokeDasharray="2,3"
-                opacity={0.6}
+                opacity={0.7}
               />
             )}
             {showGraticule && (
               <path
                 d={geoPath(equatorLine) || ""}
                 fill="none"
-                stroke="#233452"
+                stroke="#94a3b8"
                 strokeWidth={0.8}
-                opacity={0.8}
+                opacity={0.6}
               />
             )}
 
@@ -579,25 +620,26 @@ export default function WorldMap() {
                   const isHighlighted = highlightIsoSet.has(iso);
                   const isNeighbor = neighborIsoSet.has(iso);
 
-                  let fill = "#131b2e";
-                  let stroke = "#212d45";
+                  let fill = "#ffffff";
+                  let stroke = "#cbd5e1";
                   let strokeWidth = 0.55;
 
                   if (isSelected) {
-                    fill = "#1d3b6f";
-                    stroke = "#00d2b4";
-                    strokeWidth = 1.6;
+                    fill = "#f0fdfa";
+                    stroke = "#0d9488";
+                    strokeWidth = 2.0;
                   } else if (isNeighbor) {
-                    fill = "#0f3d3e";
-                    stroke = "#2dd4bf";
-                    strokeWidth = 1.1;
+                    fill = "#ecfdf5";
+                    stroke = "#10b981";
+                    strokeWidth = 1.2;
                   } else if (isHighlighted) {
-                    fill = "#3b2d18";
-                    stroke = "#fbbf24";
-                    strokeWidth = 1.1;
+                    fill = "#fef3c7";
+                    stroke = "#d97706";
+                    strokeWidth = 1.2;
                   } else if (selectedIso) {
-                    fill = "#0f1626";
-                    stroke = "#192338";
+                    fill = "#f8fafc";
+                    stroke = "#e2e8f0";
+                    strokeWidth = 0.4;
                   }
 
                   return (
@@ -607,7 +649,7 @@ export default function WorldMap() {
                       fill={fill}
                       stroke={stroke}
                       strokeWidth={strokeWidth}
-                      className="transition-colors duration-150 cursor-pointer hover:fill-[#1e2c47] hover:stroke-slate-300"
+                      className="transition-colors duration-150 cursor-pointer hover:fill-[#f1f5f9] hover:stroke-slate-400"
                       onMouseEnter={(e) => {
                         setHoveredCountryIso(iso);
                         setHoverInfo({
@@ -635,7 +677,7 @@ export default function WorldMap() {
               </g>
             )}
 
-            {/* ── EVERY COUNTRY NAME ON THE MAP ── */}
+            {/* ── COUNTRY NAME LABELS ACROSS THE MAP (TITLE CASE) ── */}
             <g id="country-labels-layer" className="pointer-events-none select-none">
               {visibleCountryLabels.map((lbl, idx) => {
                 const isSelected = lbl.iso === selectedIso;
@@ -649,8 +691,13 @@ export default function WorldMap() {
                     textAnchor="middle"
                     dominantBaseline="central"
                     fontSize={lbl.fontSize}
-                    fill={isSelected ? "#00d2b4" : isHovered ? "#ffffff" : "rgba(226, 232, 240, 0.72)"}
-                    className="font-medium font-sans drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)] tracking-wider uppercase transition-colors"
+                    fontWeight={isSelected ? 700 : 500}
+                    fill={isSelected ? "#0d9488" : isHovered ? "#0f172a" : "#334155"}
+                    stroke="#ffffff"
+                    strokeWidth={isSelected ? 4 : 2.8}
+                    paintOrder="stroke fill"
+                    strokeLinejoin="round"
+                    className="font-sans drop-shadow-[0_1px_2px_rgba(0,0,0,0.08)] tracking-normal transition-colors"
                   >
                     {lbl.name}
                   </text>
@@ -664,7 +711,7 @@ export default function WorldMap() {
                 <path
                   d={geoPath(distanceResult.arcGeoJson) || ""}
                   fill="none"
-                  stroke="#00d2b4"
+                  stroke="#0d9488"
                   strokeWidth={2}
                   strokeDasharray="4,4"
                   className="animate-pulse"
@@ -674,7 +721,7 @@ export default function WorldMap() {
                     cx={baseProjection(distanceResult.fromCoords)![0]}
                     cy={baseProjection(distanceResult.fromCoords)![1]}
                     r={4}
-                    fill="#00d2b4"
+                    fill="#0d9488"
                     stroke="#ffffff"
                     strokeWidth={1.5}
                   />
@@ -723,16 +770,20 @@ export default function WorldMap() {
                 >
                   <circle
                     r={isSelected ? 4.5 : isCapital ? 3 : 2}
-                    fill={isSelected ? "#ec4899" : isCapital ? "#f59e0b" : "#94a3b8"}
-                    stroke="#070b14"
-                    strokeWidth={1}
+                    fill={isSelected ? "#ec4899" : isCapital ? "#d97706" : "#64748b"}
+                    stroke="#ffffff"
+                    strokeWidth={1.2}
                   />
                   <text
                     x={6}
                     y={3.5}
                     fontSize={selectedIso ? 11 : 10}
-                    fill={isSelected ? "#f472b6" : isCapital ? "#f8fafc" : "#cbd5e1"}
-                    className="font-medium pointer-events-none select-none drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]"
+                    fill={isSelected ? "#be185d" : isCapital ? "#1e293b" : "#475569"}
+                    stroke="#ffffff"
+                    strokeWidth={2.5}
+                    paintOrder="stroke fill"
+                    strokeLinejoin="round"
+                    className="font-medium pointer-events-none select-none"
                   >
                     {city.properties.name}
                   </text>
@@ -870,27 +921,27 @@ export default function WorldMap() {
       {/* Minimal Fast Hover Tooltip */}
       {hoverInfo && (
         <div
-          className="fixed z-50 pointer-events-none transform -translate-x-1/2 -translate-y-full mb-2.5 px-2.5 py-1.5 rounded-lg bg-slate-900/95 border border-slate-700/80 shadow-xl backdrop-blur text-left"
+          className="fixed z-50 pointer-events-none transform -translate-x-1/2 -translate-y-full mb-2.5 px-2.5 py-1.5 rounded-lg bg-white/95 border border-slate-200/90 shadow-lg backdrop-blur text-left"
           style={{ left: hoverInfo.x, top: hoverInfo.y - 8 }}
         >
-          <div className="text-xs font-semibold text-white tracking-wide leading-tight">
+          <div className="text-xs font-semibold text-slate-900 tracking-wide leading-tight">
             {hoverInfo.name}
           </div>
-          <div className="text-[10px] text-slate-400 mt-0.5 leading-tight">
+          <div className="text-[10px] text-slate-500 mt-0.5 leading-tight">
             {hoverInfo.subtitle}
           </div>
         </div>
       )}
 
       {/* Minimal Floating Map Controls (Bottom-Right) */}
-      <div className="absolute bottom-4 right-4 z-20 flex flex-col gap-1 bg-slate-900/80 backdrop-blur-md p-1 rounded-xl border border-slate-800 shadow-lg">
+      <div className="absolute bottom-4 right-4 z-20 flex flex-col gap-1 bg-white/90 backdrop-blur-md p-1 rounded-xl border border-slate-200/90 shadow-md">
         <button
           onClick={() => {
             if (svgRef.current && zoomBehaviorRef.current) {
               d3Selection.select(svgRef.current).transition().duration(250).call(zoomBehaviorRef.current.scaleBy, 1.4);
             }
           }}
-          className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-800 transition-colors"
+          className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
           title="Zoom In"
         >
           <Plus className="w-3.5 h-3.5" />
@@ -901,23 +952,23 @@ export default function WorldMap() {
               d3Selection.select(svgRef.current).transition().duration(250).call(zoomBehaviorRef.current.scaleBy, 0.7);
             }
           }}
-          className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-800 transition-colors"
+          className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
           title="Zoom Out"
         >
           <Minus className="w-3.5 h-3.5" />
         </button>
         <button
           onClick={resetToWorld}
-          className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+          className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
           title="Reset to Global View"
         >
           <RotateCcw className="w-3.5 h-3.5" />
         </button>
-        <div className="w-full h-px bg-slate-800 my-0.5" />
+        <div className="w-full h-px bg-slate-200 my-0.5" />
         <button
           onClick={toggleGraticule}
           className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${
-            showGraticule ? "text-teal-400 bg-slate-800/80" : "text-slate-500 hover:text-slate-300"
+            showGraticule ? "text-teal-700 bg-teal-50" : "text-slate-400 hover:text-slate-700"
           }`}
           title="Toggle Graticule Grid"
         >
@@ -926,13 +977,13 @@ export default function WorldMap() {
       </div>
 
       {/* Subtle Map Footer */}
-      <div className="absolute bottom-2 left-4 z-10 flex items-center gap-2 text-[11px] text-slate-500 font-sans">
+      <div className="absolute bottom-2 left-4 z-10 flex items-center gap-2 text-[11px] text-slate-400 font-sans">
         <span>Natural Earth</span>
         <span>·</span>
-        <span className="text-slate-400">Equal Earth projection</span>
+        <span className="text-slate-500">Equal Earth projection</span>
         <span>·</span>
-        <a href="/sources" className="hover:text-slate-300 underline underline-offset-2">
-          Sources
+        <a href="/sources" className="hover:text-slate-700 underline underline-offset-2">
+          Sources & Verification
         </a>
       </div>
     </div>

@@ -2,14 +2,28 @@
 
 import { useState, useMemo } from "react";
 import { useMapStore } from "@/stores/mapStore";
-import { getCountryByIso, loadCountryNeighbors } from "@/lib/geoData";
-import { calculateCountryArea } from "@/lib/geoCalculations";
+import { getCountryByIso, getCountryCapital, loadCountryNeighbors } from "@/lib/geoData";
+import { calculateCountryArea, calculateProjectionDistortion } from "@/lib/geoCalculations";
+import {
+  X,
+  Scale,
+  Sparkles,
+  Compass,
+  Move,
+  ChevronDown,
+  ChevronRight,
+  Info,
+  GitFork,
+  Users,
+  Landmark,
+  Globe2,
+} from "lucide-react";
 
 export default function CountryPanel() {
   const {
     selectedCountries,
     countryPanelOpen,
-    setCountryPanelOpen,
+    clearCountries,
     setComparePanelOpen,
     activeProjection,
     setNeighborCountries,
@@ -20,24 +34,45 @@ export default function CountryPanel() {
     setAiAssistantOpen,
   } = useMapStore();
 
-  const [disclosureLevel, setDisclosureLevel] = useState<1 | 2 | 3>(1);
+  const [expandedSection, setExpandedSection] = useState<"geography" | "provenance" | null>(null);
   const [loadingNeighbors, setLoadingNeighbors] = useState(false);
+  const [neighborNames, setNeighborNames] = useState<string[]>([]);
 
   const primary = selectedCountries[0];
 
-  // Lookup geometry feature
   const feature = useMemo(() => {
     if (!primary?.iso3) return null;
     return getCountryByIso(primary.iso3) || null;
   }, [primary?.iso3]);
 
-  // Calculated area
   const areaResult = useMemo(() => {
     if (!feature) return null;
     return calculateCountryArea(feature);
   }, [feature]);
 
-  // Show neighbors handler
+  const capital = useMemo(() => {
+    if (!primary?.iso3) return "National Capital";
+    return getCountryCapital(primary.iso3, primary.name);
+  }, [primary]);
+
+  const populationText = useMemo(() => {
+    const pop = (feature?.properties?.POP_EST as number) || 0;
+    if (!pop || pop <= 0) return "Official Record";
+    if (pop >= 1_000_000_000) {
+      return `${(pop / 1_000_000_000).toFixed(2)} Billion`;
+    }
+    if (pop >= 1_000_000) {
+      return `${(pop / 1_000_000).toFixed(1)} Million`;
+    }
+    return pop.toLocaleString();
+  }, [feature]);
+
+  const mercatorDistortion = useMemo(() => {
+    if (!feature?.centroid) return null;
+    const lat = feature.centroid[1];
+    return calculateProjectionDistortion(lat, "mercator");
+  }, [feature]);
+
   const handleShowNeighbors = async () => {
     if (!primary?.iso3) return;
     setLoadingNeighbors(true);
@@ -45,6 +80,10 @@ export default function CountryPanel() {
       const neighborMap = await loadCountryNeighbors();
       const neighbors = neighborMap[primary.iso3.toUpperCase()] || [];
       setNeighborCountries(neighbors);
+      const names = neighbors
+        .map((iso) => getCountryByIso(iso)?.properties.NAME || iso)
+        .sort();
+      setNeighborNames(names);
     } catch (err) {
       console.error("Failed to load neighbors:", err);
     } finally {
@@ -54,225 +93,280 @@ export default function CountryPanel() {
 
   if (!countryPanelOpen || !primary) return null;
 
+  const formalName = (feature?.properties?.ADMIN as string) || primary.name;
+  const subregion = (feature?.properties?.SUBREGION as string) || primary.subregion || "";
+  const economy = (feature?.properties?.ECONOMY as string) || "";
+  const incomeGroup = (feature?.properties?.INCOME_GRP as string) || "";
+
   return (
-    <aside className="fixed top-16 right-4 bottom-14 z-40 w-96 max-w-[calc(100vw-2rem)] rounded-2xl bg-slate-900/95 border border-slate-700/80 shadow-2xl backdrop-blur-2xl flex flex-col overflow-hidden text-slate-200 animate-in slide-in-from-right-4 duration-200">
-      {/* Panel Header */}
-      <div className="p-5 border-b border-slate-800 flex items-start justify-between bg-slate-950/40">
+    <aside className="fixed bottom-0 left-0 right-0 md:bottom-auto md:top-16 md:right-5 md:left-auto z-40 w-full md:w-92 max-h-[82vh] md:max-h-[88vh] bg-white/95 border-t md:border border-slate-200/90 rounded-t-2xl md:rounded-2xl shadow-2xl backdrop-blur-xl flex flex-col overflow-hidden text-slate-800 animate-in slide-in-from-bottom md:slide-in-from-right duration-200 font-sans">
+      {/* Editorial Header */}
+      <div className="p-4 pb-3 border-b border-slate-100 flex items-start justify-between bg-gradient-to-b from-slate-50/70 to-transparent">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-blue-950/80 text-blue-300 border border-blue-800/60 font-semibold">
-              {primary.iso3}
-            </span>
-            <span className="text-xs text-slate-400 font-mono">
-              {primary.continent || "Global"}
-            </span>
+          {/* Pill Badge matching editorial reference */}
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-teal-500/25 bg-teal-50/90 text-[10px] font-mono font-medium text-teal-800">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#00d2b4] animate-pulse" />
+            <span>001 — COUNTRY METRICS</span>
           </div>
-          <h2 className="text-2xl font-bold text-white tracking-tight mt-1">
+
+          <h2 className="text-2xl font-bold text-slate-900 tracking-tight mt-1.5 font-sans">
             {primary.name}
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Rendered in {activeProjection === "equal-earth" ? "Equal Earth (Relative Area Preserved)" : activeProjection}
-          </p>
+
+          <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-0.5">
+            <span className="font-serif italic text-teal-600 font-medium">
+              {capital}
+            </span>
+            <span>·</span>
+            <span>{primary.continent || "Global"}</span>
+            {subregion && (
+              <>
+                <span>·</span>
+                <span className="truncate max-w-[130px]">{subregion}</span>
+              </>
+            )}
+          </div>
         </div>
 
+        {/* Close / Deselect Button */}
         <button
-          onClick={() => setCountryPanelOpen(false)}
-          className="w-7 h-7 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-white transition-colors"
+          onClick={clearCountries}
+          className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-900 transition-colors"
+          title="Close country stats and return to world map"
         >
-          ✕
+          <X className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Progressive Disclosure Tabs */}
-      <div className="flex border-b border-slate-800 text-xs font-mono bg-slate-950/20">
-        <button
-          onClick={() => setDisclosureLevel(1)}
-          className={`flex-1 py-2.5 text-center transition-colors border-b-2 ${
-            disclosureLevel === 1
-              ? "border-blue-500 text-white font-medium bg-slate-800/30"
-              : "border-transparent text-slate-400 hover:text-slate-200"
-          }`}
-        >
-          Overview
-        </button>
-        <button
-          onClick={() => setDisclosureLevel(2)}
-          className={`flex-1 py-2.5 text-center transition-colors border-b-2 ${
-            disclosureLevel === 2
-              ? "border-blue-500 text-white font-medium bg-slate-800/30"
-              : "border-transparent text-slate-400 hover:text-slate-200"
-          }`}
-        >
-          Geography & Borders
-        </button>
-        <button
-          onClick={() => setDisclosureLevel(3)}
-          className={`flex-1 py-2.5 text-center transition-colors border-b-2 ${
-            disclosureLevel === 3
-              ? "border-blue-500 text-white font-medium bg-slate-800/30"
-              : "border-transparent text-slate-400 hover:text-slate-200"
-          }`}
-        >
-          Provenance & AI
-        </button>
-      </div>
+      {/* Real Statistics Grid (Zero Dummy Data) */}
+      <div className="p-4 overflow-y-auto space-y-3 text-xs">
+        {/* 2x2 Metric Cards */}
+        <div className="grid grid-cols-2 gap-2.5">
+          {/* Surface Area */}
+          <div className="p-3 rounded-xl bg-slate-50/90 border border-slate-200/80 space-y-0.5 hover:border-slate-300 transition-colors">
+            <span className="text-[10px] text-slate-500 uppercase tracking-wider font-mono flex items-center gap-1 font-semibold">
+              <Globe2 className="w-3 h-3 text-teal-600" />
+              Surface Area
+            </span>
+            <span className="text-base font-bold text-slate-900 font-mono block">
+              {areaResult ? `${(areaResult.areaKm2 / 1_000_000).toFixed(2)}M km²` : "..."}
+            </span>
+            <span className="text-[10px] text-slate-500 font-mono">
+              {areaResult ? `${areaResult.areaKm2.toLocaleString()} km²` : ""}
+            </span>
+          </div>
 
-      {/* Content Body */}
-      <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs font-mono">
-        {/* ── LEVEL 1: Overview ── */}
-        {disclosureLevel === 1 && (
-          <div className="space-y-3 animate-in fade-in duration-100">
-            {/* Geodesic Area Card */}
-            <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-400">Calculated Surface Area</span>
-                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800/60">
-                  WGS84 Integral
-                </span>
-              </div>
-              <div className="text-lg font-bold text-white tracking-tight">
-                {areaResult ? `${areaResult.areaKm2.toLocaleString()} km²` : "Calculating..."}
-              </div>
-              <div className="text-[11px] text-slate-400 font-sans">
-                {areaResult?.areaSqMiles.toLocaleString()} square miles (geometry-derived).
-              </div>
-              <div className="text-[10px] text-slate-500 pt-1 border-t border-slate-800/80 font-sans">
-                {areaResult?.precisionNote}
-              </div>
-            </div>
+          {/* Population */}
+          <div className="p-3 rounded-xl bg-slate-50/90 border border-slate-200/80 space-y-0.5 hover:border-slate-300 transition-colors">
+            <span className="text-[10px] text-slate-500 uppercase tracking-wider font-mono flex items-center gap-1 font-semibold">
+              <Users className="w-3 h-3 text-blue-600" />
+              Population
+            </span>
+            <span className="text-base font-bold text-slate-900 font-mono block truncate">
+              {populationText}
+            </span>
+            <span className="text-[10px] text-slate-500 font-mono">
+              Natural Earth est.
+            </span>
+          </div>
 
-            {/* Quick Metadata */}
-            <div className="p-3 rounded-xl bg-slate-950/50 border border-slate-800 space-y-2">
-              <div className="flex justify-between items-center">
-                <span className="text-slate-400">Subregion</span>
-                <span className="text-slate-200 font-sans">
-                  {primary.subregion || feature?.properties.SUBREGION || "N/A"}
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-400">Population Estimate</span>
-                <span className="text-slate-200">
-                  {feature?.properties.POP_EST
-                    ? `${(Number(feature.properties.POP_EST) / 1_000_000).toFixed(1)}M (dataset reference)`
-                    : "See Provenance"}
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-400">Relative Scale Property</span>
-                <span className="text-emerald-400">
-                  {activeProjection === "equal-earth" ? "Area Preserved 1:1" : "Distorted at Latitude"}
-                </span>
-              </div>
-            </div>
+          {/* Capital City */}
+          <div className="p-3 rounded-xl bg-slate-50/90 border border-slate-200/80 space-y-0.5 hover:border-slate-300 transition-colors">
+            <span className="text-[10px] text-slate-500 uppercase tracking-wider font-mono flex items-center gap-1 font-semibold">
+              <Landmark className="w-3 h-3 text-amber-600" />
+              Capital
+            </span>
+            <span className="text-sm font-semibold text-slate-900 block truncate">
+              {capital}
+            </span>
+            <span className="text-[10px] text-slate-500">
+              National seat
+            </span>
+          </div>
 
-            {/* Interactive Tool Actions */}
-            <div className="grid grid-cols-2 gap-2 pt-2">
-              <button
-                onClick={() => {
-                  setTrueSizeIso3(primary.iso3);
-                  setActiveMode("true-size");
-                }}
-                className="p-2.5 rounded-xl bg-amber-950/30 border border-amber-500/40 text-amber-200 hover:bg-amber-900/40 transition-colors flex flex-col items-center justify-center gap-1 text-center"
-              >
-                <span className="text-sm">⇄</span>
-                <span className="font-semibold text-[11px]">True Size Drag</span>
-                <span className="text-[9px] text-amber-400/80 font-sans">Drag across latitudes</span>
-              </button>
+          {/* Equal Earth Scale Preservation */}
+          <div className="p-3 rounded-xl bg-slate-50/90 border border-slate-200/80 space-y-0.5 hover:border-slate-300 transition-colors">
+            <span className="text-[10px] text-slate-500 uppercase tracking-wider font-mono flex items-center gap-1 font-semibold">
+              <Scale className="w-3 h-3 text-emerald-600" />
+              Scale
+            </span>
+            <span className="text-sm font-semibold text-slate-900 block truncate">
+              {activeProjection === "equal-earth" ? "1:1 True Scale" : activeProjection}
+            </span>
+            <span className="text-[10px] text-emerald-700 font-medium">
+              {activeProjection === "equal-earth"
+                ? "Area Preserved 100%"
+                : mercatorDistortion
+                ? `+${mercatorDistortion.areaDistortionPercent}% on Mercator`
+                : "Distorted"}
+            </span>
+          </div>
+        </div>
 
-              <button
-                onClick={() => setComparePanelOpen(true)}
-                className="p-2.5 rounded-xl bg-blue-950/30 border border-blue-500/40 text-blue-200 hover:bg-blue-900/40 transition-colors flex flex-col items-center justify-center gap-1 text-center"
-              >
-                <span className="text-sm">⚖</span>
-                <span className="font-semibold text-[11px]">Compare Country</span>
-                <span className="text-[9px] text-blue-400/80 font-sans">Relative scale analysis</span>
-              </button>
-            </div>
+        {/* Real Classifications */}
+        {(economy || incomeGroup || formalName !== primary.name) && (
+          <div className="p-2.5 rounded-xl bg-slate-50/60 border border-slate-200/70 space-y-1 text-[11px] text-slate-600">
+            {formalName !== primary.name && (
+              <div>
+                <span className="text-slate-500 font-medium">Official Title:</span>{" "}
+                <span className="text-slate-800 font-medium">{formalName}</span>
+              </div>
+            )}
+            {economy && (
+              <div>
+                <span className="text-slate-500 font-medium">Economy:</span>{" "}
+                <span className="text-slate-700">{economy.replace(/^\d+\.\s*/, "")}</span>
+              </div>
+            )}
+            {incomeGroup && (
+              <div>
+                <span className="text-slate-500 font-medium">Income Group:</span>{" "}
+                <span className="text-slate-700">{incomeGroup.replace(/^\d+\.\s*/, "")}</span>
+              </div>
+            )}
           </div>
         )}
 
-        {/* ── LEVEL 2: Geography & Borders ── */}
-        {disclosureLevel === 2 && (
-          <div className="space-y-3 animate-in fade-in duration-100">
-            {/* Border Adjacency Action */}
-            <div className="p-3.5 rounded-xl bg-teal-950/30 border border-teal-500/40 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-teal-200">Land Boundary Adjacency</span>
+        {/* Action Buttons */}
+        <div className="grid grid-cols-3 gap-2 pt-1">
+          <button
+            onClick={() => setComparePanelOpen(true)}
+            className="p-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 transition-colors flex flex-col items-center justify-center gap-1.5 text-center shadow-2xs group"
+            title="Compare area ratio with another nation"
+          >
+            <Scale className="w-4 h-4 text-teal-600 group-hover:scale-110 transition-transform" />
+            <span className="text-[11px] font-medium">Compare</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setTrueSizeIso3(primary.iso3);
+              setActiveMode("true-size");
+            }}
+            className="p-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 transition-colors flex flex-col items-center justify-center gap-1.5 text-center shadow-2xs group"
+            title="Drag country across latitudes to see projection distortion"
+          >
+            <Move className="w-4 h-4 text-amber-600 group-hover:scale-110 transition-transform" />
+            <span className="text-[11px] font-medium">True Size</span>
+          </button>
+
+          <button
+            onClick={() => setAiAssistantOpen(true)}
+            className="p-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 transition-colors flex flex-col items-center justify-center gap-1.5 text-center shadow-2xs group"
+            title="Ask geographic AI questions about this country"
+          >
+            <Sparkles className="w-4 h-4 text-cyan-600 group-hover:scale-110 transition-transform" />
+            <span className="text-[11px] font-medium">Ask AI</span>
+          </button>
+        </div>
+
+        {/* Progressive Disclosure Sections */}
+        <div className="space-y-2 pt-1 border-t border-slate-100">
+          {/* Geography & Neighbors Accordion */}
+          <div className="rounded-xl bg-slate-50/60 border border-slate-200/80 overflow-hidden">
+            <button
+              onClick={() =>
+                setExpandedSection(expandedSection === "geography" ? null : "geography")
+              }
+              className="w-full p-2.5 text-left flex items-center justify-between text-xs text-slate-700 hover:text-slate-950 transition-colors"
+            >
+              <div className="flex items-center gap-2">
+                <Compass className="w-3.5 h-3.5 text-teal-600" />
+                <span className="font-semibold">Topological Neighbors</span>
+              </div>
+              {expandedSection === "geography" ? (
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+              )}
+            </button>
+
+            {expandedSection === "geography" && (
+              <div className="p-3 pt-1 text-xs text-slate-600 space-y-2.5 border-t border-slate-200/50">
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  Adjacency derived directly from shared polygon boundary vertices at 1:110m scale.
+                </p>
+
                 <button
                   onClick={handleShowNeighbors}
                   disabled={loadingNeighbors}
-                  className="px-2.5 py-1 rounded bg-teal-800 hover:bg-teal-700 text-teal-100 text-[11px] font-medium transition-colors"
+                  className="w-full py-1.5 rounded-lg bg-teal-50 border border-teal-200 text-teal-800 hover:bg-teal-100 text-[11px] font-medium transition-colors"
                 >
-                  {loadingNeighbors ? "Analyzing..." : "Highlight Neighbors"}
+                  {loadingNeighbors ? "Analyzing geometry..." : "Highlight Bordering Countries on Map"}
                 </button>
-              </div>
-              <p className="text-[11px] text-teal-100/70 font-sans">
-                Derives all topologically bordering nations directly from shared vector polygon boundaries.
-              </p>
-            </div>
 
-            {/* Projection Distortion at this Entity */}
-            <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
-              <div className="text-slate-400 text-xs font-semibold">
-                Projection Analysis for {primary.name}
+                {neighborNames.length > 0 && (
+                  <div className="pt-1">
+                    <span className="text-[10px] font-mono uppercase text-slate-500 block mb-1">
+                      {neighborNames.length} Bordering Nations:
+                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      {neighborNames.map((name) => (
+                        <span
+                          key={name}
+                          className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] text-slate-700 shadow-2xs"
+                        >
+                          {name}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
-              <p className="text-[11px] text-slate-300 font-sans leading-relaxed">
-                {activeProjection === "equal-earth"
-                  ? "In Equal Earth, this country's area retains exact physical proportion to all other nations on Earth (preserves surface area). Angular shear is minimized."
-                  : `In ${activeProjection}, relative area is mathematically distorted based on latitude. Switch to Equal Earth to see its true physical proportions.`}
-              </p>
-            </div>
+            )}
           </div>
-        )}
 
-        {/* ── LEVEL 3: Provenance & AI ── */}
-        {disclosureLevel === 3 && (
-          <div className="space-y-3 animate-in fade-in duration-100">
-            <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
-              <div className="text-slate-400 text-xs font-semibold">Authoritative Provenance</div>
-              <div className="text-[11px] text-slate-300 space-y-1.5 font-sans">
-                <p>
-                  <strong>Vector Geometry:</strong> Natural Earth 1:110m Admin 0 Countries (Public Domain).
-                </p>
-                <p>
-                  <strong>Calculation:</strong> WGS84 Geodesic Ellipsoidal Area (Turf.js). Zero LLM hallucinations.
-                </p>
-                <p>
-                  <strong>International Status:</strong> UN GA Res A/80/L.104 encourages equal-area views for education.
-                </p>
+          {/* Sources & Provenance Accordion */}
+          <div className="rounded-xl bg-slate-50/60 border border-slate-200/80 overflow-hidden">
+            <button
+              onClick={() =>
+                setExpandedSection(expandedSection === "provenance" ? null : "provenance")
+              }
+              className="w-full p-2.5 text-left flex items-center justify-between text-xs text-slate-700 hover:text-slate-950 transition-colors"
+            >
+              <div className="flex items-center gap-2">
+                <Info className="w-3.5 h-3.5 text-slate-400" />
+                <span className="font-semibold">Data Provenance</span>
               </div>
+              {expandedSection === "provenance" ? (
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+              )}
+            </button>
 
-              <div className="pt-2 flex flex-col gap-2">
-                <button
-                  onClick={() => setMapTruthModalOpen(true)}
-                  className="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs text-center transition-colors"
-                >
-                  Inspect Map Truth Protocol →
-                </button>
-                <button
-                  onClick={() => setSourceGraphModalOpen(true)}
-                  className="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs text-center transition-colors"
-                >
-                  View Source Provenance Graph →
-                </button>
+            {expandedSection === "provenance" && (
+              <div className="p-3 pt-1 text-xs text-slate-600 space-y-2 border-t border-slate-200/50">
+                <div className="text-[11px] space-y-1">
+                  <div>
+                    <span className="text-slate-500">Boundaries:</span> Natural Earth 1:110m Admin 0
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Capitals & Cities:</span> Natural Earth 1:50m Populated Places
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Area Computation:</span> Turf.js WGS84 geodesic surface integration
+                  </div>
+                </div>
+                <div className="flex gap-2 pt-1">
+                  <button
+                    onClick={() => setMapTruthModalOpen(true)}
+                    className="flex-1 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[10px] shadow-2xs"
+                  >
+                    Map Truth
+                  </button>
+                  <button
+                    onClick={() => setSourceGraphModalOpen(true)}
+                    className="flex-1 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[10px] flex items-center justify-center gap-1 shadow-2xs"
+                  >
+                    <GitFork className="w-3 h-3 text-emerald-600" />
+                    <span>Source Graph</span>
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
-        )}
-      </div>
-
-      {/* Footer Ask the Map */}
-      <div className="p-4 border-t border-slate-800 bg-slate-950/50 flex items-center justify-between">
-        <span className="text-[11px] text-slate-400 font-mono">
-          Ask WorldMap AI
-        </span>
-        <button
-          onClick={() => setAiAssistantOpen(true)}
-          className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition-colors flex items-center gap-1.5"
-        >
-          <span>✦</span>
-          <span>Ask about {primary.name}</span>
-        </button>
+        </div>
       </div>
     </aside>
   );
