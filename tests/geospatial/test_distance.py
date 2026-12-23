@@ -55,12 +55,14 @@ class TestGeodesicDistance:
             f"expected {reference_km} km ±1 km"
         )
 
-    def test_half_equatorial_circumference(self):
+    def test_antipodal_equatorial_points(self):
         """
-        0°E to 180°E at equator = half of 40,075.017 km = 20,037.5 km.
+        0°E to 180°E at equator. On the WGS84 ellipsoid the shortest path
+        runs over a pole, not along the equator, so the expected value is the
+        meridian half-circumference (20,003.931 km), not 20,037.508 km.
         """
         result = calculate_geodesic_distance(0.0, 0.0, 180.0, 0.0)
-        reference_km = 20_037.508
+        reference_km = 20_003.931
         assert result["distance_km"] == pytest.approx(reference_km, abs=2.0)
 
     def test_north_pole_to_south_pole(self):
