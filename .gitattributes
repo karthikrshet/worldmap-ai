@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+*.gif binary
+apps/web/public/data/*.json -diff linguist-generated
+apps/web/tests/reference.json -diff linguist-generated

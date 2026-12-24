@@ -1,33 +1,26 @@
 {
   "name": "worldmap-ai",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "Open-source AI-powered world map for exploring map projections, comparing geographic scale, measuring distortion, and answering map questions with deterministic geospatial calculations and traceable sources.",
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ],
-  "scripts": {
-    "dev": "turbo run dev",
-    "build": "turbo run build",
-    "test": "turbo run test",
-    "lint": "turbo run lint",
-    "typecheck": "turbo run typecheck",
-    "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\" --ignore-path .gitignore",
-    "clean": "turbo run clean"
-  },
-  "devDependencies": {
-    "turbo": "^2.1.2",
-    "prettier": "^3.3.3",
-    "typescript": "^5.5.4"
-  },
-  "engines": {
-    "node": ">=20.0.0",
-    "npm": ">=10.0.0"
-  },
+  "description": "See every country at its true size, and ask the map. Every number is calculated.",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/karthikrshet/worldmap-ai"
   },
-  "license": "MIT"
+  "engines": {
+    "node": ">=20.19"
+  },
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w worldmap-ai-web",
+    "build": "npm run build -w worldmap-ai-web",
+    "typecheck": "npm run typecheck -w worldmap-ai-web",
+    "lint": "npm run lint -w worldmap-ai-web",
+    "test": "npm run test -w worldmap-ai-web",
+    "test:browser": "npm run test:browser -w worldmap-ai-web",
+    "data": "npm run data -w worldmap-ai-web"
+  }
 }

@@ -1,9 +1,9 @@
 declare module "d3-geo-projection" {
-  import * as d3Geo from "d3-geo";
-  export function geoRobinson(): d3Geo.GeoProjection;
-  export function geoWinkel3(): d3Geo.GeoProjection;
-  export function geoMollweide(): d3Geo.GeoProjection;
-  export function geoWagner4(): d3Geo.GeoProjection;
-  export function geoEckert4(): d3Geo.GeoProjection;
-  export function geoKavrayskiy7(): d3Geo.GeoProjection;
+  import type { GeoRawProjection } from "d3-geo";
+  export const geoMollweideRaw: GeoRawProjection;
+  export const geoRobinsonRaw: GeoRawProjection;
+  export const geoWinkel3Raw: GeoRawProjection;
+  export function geoCylindricalEqualAreaRaw(parallel: number): GeoRawProjection;
 }
+
+declare module "*.css";

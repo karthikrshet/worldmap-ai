@@ -1,120 +1,96 @@
-/**
- * Map projections supported by WorldMap AI.
- *
- * Grounded in cartographic mathematics and international standards.
- * Default is Equal Earth (encouraged in the UN debate via GA resolution A/80/L.104 on Sep 4, 2026).
- */
+import { geoArea, geoEqualEarthRaw, geoEquirectangularRaw, geoMercatorRaw, geoNaturalEarth1Raw, geoPath, geoProjection, type GeoPermissibleObjects, type GeoProjection, type GeoRawProjection } from "d3-geo";
+import { geoCylindricalEqualAreaRaw, geoMollweideRaw, geoRobinsonRaw, geoWinkel3Raw } from "d3-geo-projection";
 
-export interface ProjectionDefinition {
-  id: string;
+export type ProjectionId = "mercator" | "equal-earth" | "gall-peters" | "mollweide" | "robinson" | "winkel-tripel" | "natural-earth" | "plate-carree" | "globe";
+
+export interface MapProjection {
+  id: ProjectionId;
   name: string;
-  type: string; // e.g. "Pseudocylindrical equal-area"
-  creator: string;
-  year: number;
-  propertiesPreserved: string;
-  propertiesDistorted: string;
-  unStatus: string;
-  description: string;
-  aspectRatio: number; // width / height
-  standardParallels?: string;
-  tissotBehavior: string;
+  year: number | null;
+  /** What it keeps true: sizes, shapes, or a bit of everything. */
+  keeps: "sizes" | "shapes" | "balance" | "globe";
+  about: string;
+  raw: GeoRawProjection | null;
 }
 
-export const PROJECTIONS: Record<string, ProjectionDefinition> = {
-  "equal-earth": {
-    id: "equal-earth",
-    name: "Equal Earth",
-    type: "Pseudocylindrical equal-area",
-    creator: "Bojan Šavrič, Tom Patterson, Bernhard Jenny",
-    year: 2018,
-    propertiesPreserved: "Relative surface area strictly preserved (1:1 ratio across all latitudes)",
-    propertiesDistorted: "Moderate angular and shape distortion toward polar edges, but aesthetically balanced",
-    unStatus:
-      "Encouraged by UN General Assembly Resolution A/80/L.104 (Sept 4, 2026) for fair relative geographic representation.",
-    description:
-      "Developed in 2018 to provide an aesthetically pleasing, mathematically sound equal-area alternative to Robinson and Gall-Peters. Landmasses retain accurate relative proportion without extreme shear.",
-    aspectRatio: 2.05,
-    standardParallels: "±30° (approximate true scale)",
-    tissotBehavior:
-      "Indicatrices are ellipses of varying eccentricity, but all enclose identical surface area at every latitude.",
-  },
-  mercator: {
-    id: "mercator",
-    name: "Mercator",
-    type: "Cylindrical conformal",
-    creator: "Gerardus Mercator",
-    year: 1569,
-    propertiesPreserved: "Local angles and shapes (conformal); lines of constant compass bearing (rhumb lines) are straight",
-    propertiesDistorted: "Extreme areal inflation toward poles; Greenland appears equal to Africa (actual ratio: 1:14.4)",
-    unStatus:
-      "Historically utilized for maritime navigation; GA Resolution A/80/L.104 cautions against its use where relative land area matters.",
-    description:
-      "Designed for 16th-century marine navigation. Because it projects meridians as parallel vertical lines, area scales with 1/cos²(latitude), producing massive polar expansion.",
-    aspectRatio: 1.0,
-    standardParallels: "Equator (0°)",
-    tissotBehavior:
-      "Indicatrices remain perfect circles (conformal), but expand infinitely toward the poles.",
-  },
-  robinson: {
-    id: "robinson",
-    name: "Robinson",
-    type: "Pseudocylindrical compromise",
-    creator: "Arthur H. Robinson",
-    year: 1963,
-    propertiesPreserved: "Visual balance and overall aesthetic harmony (neither equal-area nor conformal)",
-    propertiesDistorted: "Distorts both area and shape in controlled, moderate amounts",
-    unStatus: "Used widely in education and publishing (adopted by National Geographic 1988–1998).",
-    description:
-      "An empirical compromise projection created for Rand McNally. Parallels are straight horizontal lines; meridians curve gracefully, with non-zero polar line length.",
-    aspectRatio: 1.97,
-    tissotBehavior:
-      "Indicatrices are slightly stretched ellipses with area varying moderately with latitude.",
-  },
-  "winkel-tripel": {
-    id: "winkel-tripel",
-    name: "Winkel Tripel (Winkel III)",
-    type: "Modified azimuthal compromise",
-    creator: "Oswald Winkel",
-    year: 1921,
-    propertiesPreserved: "Arithmetic mean of equirectangular and Aitoff projections; minimizes area, direction, and distance distortion",
-    propertiesDistorted: "Neither strictly equal-area nor conformal, but achieves minimal aggregate distortion score",
-    unStatus: "Standard world projection used by National Geographic Society since 1998.",
-    description:
-      "Gold standard for compromise reference maps. Parallels are curved, producing a pleasing curved outer boundary.",
-    aspectRatio: 1.8,
-    standardParallels: "±50°28′",
-    tissotBehavior:
-      "Modest variation in both area and eccentricity across mid-to-high latitudes.",
-  },
-  mollweide: {
-    id: "mollweide",
-    name: "Mollweide",
-    type: "Pseudocylindrical equal-area",
-    creator: "Karl Brandan Mollweide",
-    year: 1805,
-    propertiesPreserved: "Equal-area worldwide (relative areas strictly preserved)",
-    propertiesDistorted: "Significant angular distortion and shearing toward equatorial and polar outer edges",
-    unStatus: "Recognized classical equal-area projection.",
-    description:
-      "An elliptical equal-area projection where the outer meridian forms a 2:1 ellipse. Often used for thematic global distributions.",
-    aspectRatio: 2.0,
-    standardParallels: "±40°44′",
-    tissotBehavior:
-      "Ellipses of equal area throughout; major axis stretches sharply at high latitudes.",
-  },
-  orthographic: {
-    id: "orthographic",
-    name: "Orthographic (3D Globe)",
-    type: "Azimuthal perspective",
-    creator: "Hipparchus / Classical Antiquity",
-    year: -150,
-    propertiesPreserved: "True 3D perspective of Earth as viewed from deep space; shows one hemisphere at a time",
-    propertiesDistorted: "Extreme compression and foreshortening toward the horizon/limb of the sphere",
-    unStatus: "Standard spherical perspective.",
-    description:
-      "Projects a sphere onto a tangent plane from an infinite viewpoint. Simulates how Earth appears from orbit, ideal for visual orientation and scale comparison.",
-    aspectRatio: 1.0,
-    tissotBehavior:
-      "Indicatrices are compressed radially toward the limb into thin ellipses.",
-  },
-};
+const RADIANS = Math.PI / 180;
+/** Mercator grows without end towards the poles, so every Mercator map stops somewhere. */
+export const MERCATOR_LIMIT = 85.05112878;
+const limit = MERCATOR_LIMIT * RADIANS;
+
+const mercator: GeoRawProjection = Object.assign((x: number, y: number) => geoMercatorRaw(x, Math.max(-limit, Math.min(limit, y))), { invert: geoMercatorRaw.invert });
+
+export const PROJECTIONS: MapProjection[] = [
+  { id: "mercator", name: "Mercator", year: 1569, keeps: "shapes", raw: mercator, about: "Keeps angles, so a compass course is a straight line. In exchange, everything grows towards the poles." },
+  { id: "equal-earth", name: "Equal Earth", year: 2018, keeps: "sizes", raw: geoEqualEarthRaw, about: "Keeps every size true, with shapes that still look familiar. In September 2026 the UN General Assembly encouraged its use." },
+  { id: "gall-peters", name: "Gall–Peters", year: 1855, keeps: "sizes", raw: geoCylindricalEqualAreaRaw(45 * RADIANS), about: "Keeps every size true, but stretches the tropics from north to south." },
+  { id: "mollweide", name: "Mollweide", year: 1805, keeps: "sizes", raw: geoMollweideRaw, about: "Keeps every size true inside an oval. Shapes lean over near the edges." },
+  { id: "robinson", name: "Robinson", year: 1963, keeps: "balance", raw: geoRobinsonRaw, about: "Keeps nothing exactly, and was drawn by eye to look right." },
+  { id: "winkel-tripel", name: "Winkel Tripel", year: 1921, keeps: "balance", raw: geoWinkel3Raw, about: "Keeps the errors in size, direction and distance all fairly small." },
+  { id: "natural-earth", name: "Natural Earth", year: 2012, keeps: "balance", raw: geoNaturalEarth1Raw, about: "A gentle compromise with rounded corners." },
+  { id: "plate-carree", name: "Plate carrée", year: 100, keeps: "balance", raw: geoEquirectangularRaw, about: "Longitude and latitude used directly as x and y. One of the oldest ways to draw a map." },
+  { id: "globe", name: "Globe", year: null, keeps: "globe", raw: null, about: "No flattening, so nothing is wrong. But you only see one half at a time." },
+];
+
+const byId = new Map(PROJECTIONS.map((projection) => [projection.id, projection]));
+export const isProjection = (id: string): id is ProjectionId => byId.has(id as ProjectionId);
+export const projectionOf = (id: ProjectionId): MapProjection => byId.get(id)!;
+
+export interface Distortion {
+  /** How much larger land is drawn here than the same land on the equator. */
+  area: number;
+  /** The largest error in any angle, in degrees. 0 means that small shapes are right. */
+  angle: number;
+}
+
+/** Tissot's method: the slopes of the projection at one point say how a tiny circle there becomes an ellipse. */
+function measure(raw: GeoRawProjection, lon: number, lat: number): Distortion {
+  const step = 1e-5;
+  const x = lon * RADIANS;
+  const y = Math.max(-89.9, Math.min(89.9, lat)) * RADIANS;
+  const [east, west, north, south] = [raw(x + step, y), raw(x - step, y), raw(x, y + step), raw(x, y - step)];
+  const cos = Math.cos(y);
+  const slope = (a: [number, number], b: [number, number], axis: 0 | 1) => (a[axis] - b[axis]) / (2 * step);
+  const [xx, yx, xy, yy] = [slope(east, west, 0) / cos, slope(east, west, 1) / cos, slope(north, south, 0), slope(north, south, 1)];
+  const area = Math.abs(xx * yy - yx * xy);
+  const sum = xx * xx + yx * yx + xy * xy + yy * yy;
+  const [plus, minus] = [Math.sqrt(sum + 2 * area), Math.sqrt(Math.max(0, sum - 2 * area))];
+  return { area, angle: (2 * Math.asin(Math.min(1, minus / plus))) / RADIANS };
+}
+
+const atEquator = new Map<ProjectionId, number>();
+
+/** Every projection in the same units: land on the equator, in the middle of the map, has its true size. */
+export function unitRaw(id: ProjectionId): GeoRawProjection {
+  const { raw } = projectionOf(id);
+  if (!raw) throw new Error("A globe has no flat form");
+  if (!atEquator.has(id)) atEquator.set(id, 1 / Math.sqrt(measure(raw, 0, 0).area));
+  const size = atEquator.get(id)!;
+  const unit = (x: number, y: number): [number, number] => {
+    const [u, v] = raw(x, y);
+    return [u * size, v * size];
+  };
+  return Object.assign(unit, { invert: (u: number, v: number) => raw.invert!(u / size, v / size) });
+}
+
+export function distortionAt(id: ProjectionId, lon: number, lat: number): Distortion {
+  return id === "globe" ? { area: 1, angle: 0 } : measure(unitRaw(id), lon, lat);
+}
+
+/** Between two projections. `at` is 0 for the first and 1 for the second. */
+export function blend(from: ProjectionId, to: ProjectionId, at: number): GeoRawProjection {
+  if (at <= 0 || from === to) return unitRaw(from);
+  if (at >= 1) return unitRaw(to);
+  const [a, b] = [unitRaw(from), unitRaw(to)];
+  return (x, y) => {
+    const [ax, ay] = a(x, y);
+    const [bx, by] = b(x, y);
+    return [ax + (bx - ax) * at, ay + (by - ay) * at];
+  };
+}
+
+/** How many times larger a shape is drawn than the same land on the equator would be. */
+export function stretchOf(shape: GeoPermissibleObjects, raw: GeoRawProjection, center = 0): number {
+  const projection: GeoProjection = geoProjection(raw).scale(1000).translate([0, 0]).rotate([-center, 0]).precision(0.2);
+  return geoPath(projection).area(shape) / 1e6 / geoArea(shape);
+}

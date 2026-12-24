@@ -1,14 +1,13 @@
+import { join } from "node:path";
 import type { NextConfig } from "next";
-import path from "path";
 
-const nextConfig: NextConfig = {
-  // Standalone output for Docker production builds
-  output: "standalone",
-
-  // Turbopack config — set root explicitly so monorepo detection works correctly
-  turbopack: {
-    root: path.resolve(__dirname),
-  },
+// The site is plain files, so any web host can serve it. GitHub Pages puts it in a folder, which NEXT_PUBLIC_BASE_PATH names.
+const config: NextConfig = {
+  output: "export",
+  basePath: process.env.NEXT_PUBLIC_BASE_PATH ?? "",
+  trailingSlash: true,
+  reactStrictMode: true,
+  turbopack: { root: join(import.meta.dirname, "../..") },
 };
 
-export default nextConfig;
+export default config;
