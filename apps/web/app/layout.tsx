@@ -1,47 +1,34 @@
-import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/archivo/standard.css";
+import "@fontsource/source-serif-4/400-italic.css";
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
+const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+const title = "WorldMap AI: see every country at its true size";
+const description = "Slide from the Mercator map to true sizes, drag countries over each other, and ask the map. Every number is calculated.";
 
 export const metadata: Metadata = {
-  title: "WorldMap AI — See the world at its true scale",
-  description:
-    "WorldMap AI is an open-source interactive map for exploring real geographic scale, comparing map projections, measuring distortion, and asking geographic questions backed by deterministic calculations.",
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"
-  ),
-  openGraph: {
-    title: "WorldMap AI — See the world at its true scale",
-    description:
-      "Explore projections. Measure distortion. Compare geography. Ask the map. Every number is calculated, never invented.",
-    type: "website",
-  },
-  keywords: [
-    "map projections",
-    "Equal Earth",
-    "Mercator",
-    "geographic area",
-    "geodesic",
-    "cartography",
-    "map distortion",
-    "country comparison",
-    "open source geospatial",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE ?? "http://localhost:3000"),
+  title,
+  description,
+  icons: { icon: `${base}/icon.svg` },
+  openGraph: { title, description, type: "website", images: [{ url: `${base}/preview.png`, width: 1200, height: 630 }] },
+  twitter: { card: "summary_large_image" },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#cfe6f1" },
+    { media: "(prefers-color-scheme: dark)", color: "#10273a" },
   ],
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
-      <body className="antialiased">{children}</body>
+    <html lang="en" suppressHydrationWarning>
+      <body>{children}</body>
     </html>
   );
 }
