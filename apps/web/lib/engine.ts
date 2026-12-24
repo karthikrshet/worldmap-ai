@@ -543,17 +543,6 @@ export class Engine {
     pen.textAlign = "center";
     pen.textBaseline = "middle";
 
-    pen.fillStyle = colors.water;
-    for (const [text, at, size] of WATERS) {
-      const spot = projection(at);
-      if (!spot || (globe && !facing(projection, at))) continue;
-      pen.font = `italic 400 ${clamp(this.scale() * 0.1 * size, 9, 22)}px ${WATER_FONT}`;
-      const [first, second] = text.split(" ");
-      const half = clamp(this.scale() * 0.1 * size, 9, 22) * 0.58;
-      pen.fillText(first, spot[0], spot[1] - half);
-      pen.fillText(second, spot[0], spot[1] + half);
-    }
-
     const scale = this.scale() * this.zoom;
     const lifted = new Set(scene.lifted.map(({ id }) => id));
     for (const { place, size } of this.labelled()) {
@@ -588,6 +577,21 @@ export class Engine {
     }
 
     if (this.zoom > 2.4 || (globe && this.zoom > 1.6)) this.writeCities(projection, colors, free, taken);
+
+    // Oceans come last, so that they never take the room of a country.
+    pen.textAlign = "center";
+    pen.textBaseline = "middle";
+    pen.fillStyle = colors.water;
+    for (const [text, at, share] of WATERS) {
+      const spot = projection(at);
+      if (!spot || (globe && !facing(projection, at))) continue;
+      const size = clamp(this.scale() * 0.1 * share, 9, 22);
+      pen.font = `italic 400 ${size}px ${WATER_FONT}`;
+      const words = text.split(" ");
+      const half = Math.max(...words.map((word) => pen.measureText(word).width)) / 2;
+      if (!free([spot[0] - half, spot[1] - size * 1.1, spot[0] + half, spot[1] + size * 1.1])) continue;
+      words.forEach((word, line) => pen.fillText(word, spot[0], spot[1] + (line - 0.5) * size * 1.16));
+    }
   }
 
   private writeCities(projection: GeoProjection, colors: Palette, free: (box: [number, number, number, number]) => boolean, taken: [number, number, number, number][]) {
