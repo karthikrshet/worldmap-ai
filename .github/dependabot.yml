@@ -8,3 +8,5 @@ updates:
     directory: /
     schedule: { interval: monthly }
     groups: { npm: { patterns: ["*"], update-types: [minor, patch] } }
+    # It has to fit the oldest Node that the project promises to run on.
+    ignore: [{ dependency-name: "@types/node", update-types: ["version-update:semver-major"] }]
